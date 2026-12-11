@@ -1,0 +1,6 @@
+.k-root .k-get-btn{display:none}
+.k-root .k-get-stores{position:static;display:flex;gap:6px;visibility:visible}
+.k-root .k-get .k-get-store{opacity:1;transform:none;padding:0 18px}
+.m-root .m-qa .m-ans{grid-template-rows:1fr}
+.m-root .m-qa .k-q i{display:none}
+.m-root .m-cell{background-image:url(media/shutter/cells.jpg)}
