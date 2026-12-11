@@ -297,6 +297,7 @@ var SKY = [[-1.05, [191, 217, 255], [255, 227, 211]], [1.6, [127, 192, 255], [21
 var SUNY = [[-1.05, .44], [3, -.04], [8.5, -.3], [10, -.1], [11, .14], [12.3, .56]];
 function key(list, c) { for (var i = 1; i < list.length; i++) if (c <= list[i][0]) { var a = list[i - 1], b = list[i]; return [a, b, clamp((c - a[0]) / (b[0] - a[0]), 0, 1)]; } var l = list[list.length - 1]; return [l, l, 0]; }
 function rgb(a, b, t) { return 'rgb(' + Math.round(lerp(a[0], b[0], t)) + ',' + Math.round(lerp(a[1], b[1], t)) + ',' + Math.round(lerp(a[2], b[2], t)) + ')'; }
+var dawn2 = qs('.m-dawn2'); if (dawn2) { var ek = key(SKY, C1); dawn2.style.setProperty('--skyE', rgb(ek[0][2], ek[1][2], ek[2])); }
 function flyLayout() {
   if (flat) { meta.forEach(function (m) { var s = m.el.style; s.transform = ''; s.opacity = ''; s.visibility = ''; s.zIndex = ''; m.vis = null; if (stat && m.v) api.video(m.v); }); track.style.removeProperty('--travel'); pin.classList.remove('m-dark'); dark = null; return; }
   PW = pin.offsetWidth; PH = pin.offsetHeight; lane = clamp(PW * .25, posts[0].offsetWidth * .5 + 2, 620); slim = 2 * lane - posts[0].offsetWidth < 260; capTop = (parseFloat(W.getComputedStyle(qs('.m-who')).top) || 100) + 52;
