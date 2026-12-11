@@ -156,11 +156,11 @@ function glide(y) {
 ['wheel', 'touchstart', 'keydown'].forEach(function (t) { W.addEventListener(t, function () { glideId++; }, { passive: true }); });
 api.glideTo = function (el) { glide(scrollPos() + el.getBoundingClientRect().top - T); };
 
-// ---- 1. the camera: four things that keep trying to get in ----
-var hero = qs('.m-hero'), vf = qs('.m-vf'), noEls = api.qa('.m-no'), triesEl = qs('.m-tries'), stamp = qs('.m-stamp');
-var bodies = api.qa('[data-chip]').map(function (el, i) { return { el: el, bot: el.classList.contains('m-bot'), x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, r0: [-7, 6, 5, -4][i] * Math.PI / 180, hx: 0, hy: 0, hw: 60, hh: 28, mode: 'idle', t: 0, held: false, ph: i * 1.7, placed: false }; });
-var door = null, HW = 0, HH = 0, heroRun = false, heroT = 0, tries = 0, noI = 0, nextAt = 1.5, turn = 0, clock = 0;
-function draw(o) { o.el.style.transform = 'translate3d(' + (o.x - o.hw).toFixed(1) + 'px,' + (o.y - o.hh).toFixed(1) + 'px,0) rotate(' + o.r.toFixed(3) + 'rad)'; }
+// ---- 1. the camera: what was not filmed here is turned away, what the shutter takes is posted ----
+var hero = qs('.m-hero'), vf = qs('.m-vf'), vfw = qs('.m-vfw'), noEls = api.qa('.m-no'), moms = api.qa('.m-vf-m'), slots = api.qa('.m-slot'), flyer = qs('.m-flyer'), today = qs('.m-today'), hv = qs('.m-vf video');
+var bodies = api.qa('[data-chip]').map(function (el, i) { return { el: el, bot: el.classList.contains('m-bot'), no: el.getAttribute('data-no'), ht: 9, x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, r0: [-7, 6, 5, -4][i] * Math.PI / 180, hx: 0, hy: 0, hw: 60, hh: 28, mode: 'idle', t: 0, held: false, ph: i * 1.7, placed: false }; });
+var door = null, HW = 0, HH = 0, heroRun = false, heroT = 0, noI = 0, nextAt = 1.5, turn = 0, clock = 0, phase = 'try', got = 0, cur = 0, userAt = -99;
+function draw(o) { var s = o.ht < .8 ? Math.exp(-7 * o.ht) * Math.cos(21 * o.ht) * .24 : 0; o.el.style.transform = 'translate3d(' + (o.x - o.hw).toFixed(1) + 'px,' + (o.y - o.hh).toFixed(1) + 'px,0) rotate(' + o.r.toFixed(3) + 'rad)' + (s ? ' scale(' + (1 + s).toFixed(3) + ',' + (1 - s).toFixed(3) + ')' : ''); }
 function heroLayout() {
   var a = hero.getBoundingClientRect(), b = vf.getBoundingClientRect(), zf = a.width / hero.offsetWidth || 1;
   HW = hero.offsetWidth; HH = hero.offsetHeight;
@@ -170,9 +170,18 @@ function heroLayout() {
   var spots = wide ? [[l - gx, t + 8], [l + w + gx, t + 4], [l - gx * 1.06, t + h + 2], [l + w + gx, t + h + 12]] : [[l - gap, t + h * .2], [l + w + gap, t + h * .36], [l - gap * .82, t + h * .74], [l + w + gap * .9, t + h * .88]];
   // The two lower ones wait clear of the labels (left) and the download button (right).
   if (wide) [[2, qs('.m-tags')], [3, qs('.m-col-r .m-cta')]].forEach(function (p) {
-    var o = bodies[p[0]], sp = spots[p[0]], r = p[1].getBoundingClientRect(), bw = o.el.offsetWidth / 2, bh = o.el.offsetHeight / 2;
+    var o = bodies[p[0]], sp = spots[p[0]], bw = o.el.offsetWidth / 2, bh = o.el.offsetHeight / 2, r = { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 };
+    // The row's own box is as wide as its column, so measure what is in it.
+    [].forEach.call(p[1].children, function (c) { var q = c.getBoundingClientRect(); r.left = Math.min(r.left, q.left); r.right = Math.max(r.right, q.right); r.top = Math.min(r.top, q.top); r.bottom = Math.max(r.bottom, q.bottom); });
     var L = (r.left - a.left) / zf, R = (r.right - a.left) / zf, tp = (r.top - a.top) / zf, bt = (r.bottom - a.top) / zf;
-    if (sp[0] + bw > L - 10 && sp[0] - bw < R + 10 && sp[1] + bh > tp - 10 && sp[1] - bh < bt + 14) sp[1] = Math.min(bt + 16 + bh, HH - 50 - bh);
+    if (sp[0] + bw > L - 10 && sp[0] - bw < R + 10 && sp[1] + bh > tp - 10 && sp[1] - bh < bt + 14) {
+      // Under them if there is room above the next sheet, otherwise out to the side at their height.
+      var below = bt + 28 + bh;
+      if (below <= HH - 52 - bh) sp[1] = below;
+      else if (p[0] === 2 && L - 18 - bw * 2 > 8) { sp[0] = L - 18 - bw; sp[1] = (tp + bt) / 2; }
+      else if (p[0] === 3 && R + 18 + bw * 2 < HW - 8) { sp[0] = R + 18 + bw; sp[1] = (tp + bt) / 2; }
+      else sp[1] = HH - 52 - bh;
+    }
   });
   bodies.forEach(function (o, i) {
     o.hw = o.el.offsetWidth / 2; o.hh = o.el.offsetHeight / 2;
@@ -184,14 +193,37 @@ function heroLayout() {
   ins = Math.min(ins, w * .3);
   var iy = Math.max(ins, 0) * .3;
   door = { l: l + ins, t: t + iy, r: l + w - ins, b: t + h - iy, cx: l + w / 2, cy: t + h / 2 };
-  hero.classList.add('ready');
+  hero.classList.add('ready'); rowSync(); if (flat && cur) view(0);
 }
 function hit(o, px, py, nx, ny) {
-  tries++; triesEl.textContent = tries;
-  var n = noEls[noI++ % noEls.length]; n.style.left = px + 'px'; n.style.top = py + 'px'; again(n, 'on');
+  var n = noEls[noI++ % noEls.length]; n.lastElementChild.textContent = o.no;
+  var half = n.offsetWidth / 2 + 8; n.style.left = clamp(px, half, HW - half) + 'px'; n.style.top = py + 'px'; again(n, 'on');
   var k = o.bot ? 15 : 7; vf.style.setProperty('--hx', (-nx * k) + 'px'); vf.style.setProperty('--hy', (-ny * k) + 'px'); again(vf, 'hit');
-  if (o.bot) again(stamp, 'on');
 }
+// The row under the camera: what was posted today. A shot sends the frame down into the next empty square.
+function rowSync() { slots.forEach(function (s, i) { s.classList.toggle('on', flat || i < got); }); }
+function view(k) {
+  cur = k; moms.forEach(function (m, i) { m.classList.toggle('on', i + 1 === k); });
+  if (hv && hv.__src) { if (k) hv.pause(); else { var pr = hv.play(); if (pr && pr.catch) pr.catch(function () {}); } }
+}
+function momReady(k) { var im = slots[k] && slots[k].querySelector('img'); return !!(im && im.naturalWidth) && (k + 1 >= slots.length || moms[k].naturalWidth > 0); }
+function rowReset() { got = 0; today.classList.remove('full'); slots.forEach(function (s) { s.classList.remove('on'); s.classList.remove('pop'); }); view(0); }
+function shoot(user) {
+  hero.classList.remove('snap'); hero.classList.remove('snapv'); void hero.offsetWidth; hero.classList.add(user ? 'snap' : 'snapv');
+  if (flat || got >= slots.length || !momReady(got)) return;
+  var k = got++, slot = slots[k], box = slot.firstElementChild, a = vf.getBoundingClientRect(), b = box.getBoundingClientRect(), w = vfw.getBoundingClientRect(), zf = a.width / vf.offsetWidth || 1, st = flyer.style;
+  flyer.firstElementChild.src = box.firstElementChild.src;
+  st.width = box.offsetWidth + 'px'; st.height = box.offsetHeight + 'px'; st.left = ((b.left - w.left) / zf).toFixed(1) + 'px'; st.top = ((b.top - w.top) / zf).toFixed(1) + 'px';
+  st.transition = 'none'; st.opacity = '1';
+  st.transform = 'translate(' + ((a.left + a.width / 2 - b.left - b.width / 2) / zf).toFixed(1) + 'px,' + ((a.top + a.height * .45 - b.top - b.height / 2) / zf).toFixed(1) + 'px) scale(' + (a.width * .58 / b.width).toFixed(2) + ')';
+  void flyer.offsetWidth; st.transition = 'transform .72s cubic-bezier(.55,-.22,.25,1) .34s'; st.transform = 'translate(0px,0px) scale(1)';
+  W.setTimeout(function () { if (k < got) { slot.classList.add('on'); again(slot, 'pop'); } st.transition = 'none'; st.opacity = '0'; }, 1080);
+  if (k === slots.length - 1) W.setTimeout(function () { if (got >= slots.length) { slots.forEach(function (x) { x.classList.remove('pop'); }); again(today, 'full'); } }, 1560);
+  if (k + 1 < slots.length) W.setTimeout(function () { if (got === k + 1) view(k + 1); }, 400);
+}
+function momLoad() { api.qa('.m-vf-m,.m-slot img').forEach(function (im) { if (!im.getAttribute('src')) im.src = im.getAttribute('data-src'); }); }
+if (D.readyState === 'complete') momLoad(); else W.addEventListener('load', momLoad);
+if (hv) hv.addEventListener('playing', function () { if (cur) hv.pause(); });
 function collide(o) {
   var ol = o.x + o.hw - door.l, or = door.r - (o.x - o.hw), ot = o.y + o.hh - door.t, ob = door.b - (o.y - o.hh);
   if (ol <= 0 || or <= 0 || ot <= 0 || ob <= 0) return false;
@@ -200,7 +232,7 @@ function collide(o) {
   var sp = Math.sqrt(o.vx * o.vx + o.vy * o.vy), out = Math.max(sp * (o.bot ? .95 : .7), o.bot ? 920 : 560), side = (nx ? o.vy : o.vx) * .3;
   if (nx) { o.vx = nx * out; o.vy = side - 160 - Math.random() * 180; } else { o.vy = ny * out; o.vx = side + (Math.random() - .5) * 320; }
   var counts = o.mode !== 'free' || o.thrown; o.thrown = false;
-  o.vr = (Math.random() < .5 ? -1 : 1) * (o.bot ? 13 : 7); o.mode = 'free'; o.t = o.bot ? 1.3 : 1; o.held = false; o.el.classList.remove('grab');
+  o.vr = (Math.random() < .5 ? -1 : 1) * (o.bot ? 13 : 7); o.mode = 'free'; o.t = o.bot ? 1.3 : 1; o.held = false; o.ht = 0; o.el.classList.remove('grab');
   if (counts) hit(o, nx ? (nx < 0 ? door.l : door.r) : clamp(o.x, door.l, door.r), ny ? (ny < 0 ? door.t : door.b) : clamp(o.y, door.t, door.b), nx, ny);
   return true;
 }
@@ -212,10 +244,20 @@ function heroStep(now) {
 }
 function heroSim(dt) {
   clock += dt;
+  if (got >= slots.length && phase !== 'hold' && phase !== 'wait') { phase = 'hold'; nextAt = clock + 5.2; }
   var busy = false; for (var q = 0; q < bodies.length; q++) if (bodies[q].mode !== 'idle') busy = true;
-  if (!busy && clock > nextAt) { var pick = bodies[turn++ % bodies.length]; pick.mode = 'wind'; pick.t = .44; }
+  // One story, in order: something that was not filmed here tries the glass and is told no, then the shutter takes
+  // a real moment and it joins "Posted today". After four of each the row clears and the day starts again.
+  if (!busy && clock > nextAt) {
+    if (phase === 'try') { var pick = bodies[turn % bodies.length]; pick.mode = 'wind'; pick.t = .44; phase = 'wait'; }
+    else if (phase === 'shot') {
+      if (clock - userAt < 12) { turn++; phase = 'try'; nextAt = clock + 1.5; } // someone is taking the pictures: leave the shutter to them
+      else if (got < slots.length && !momReady(got)) nextAt = clock + .4;
+      else { shoot(false); turn++; if (got >= slots.length) { phase = 'hold'; nextAt = clock + 5.2; } else { phase = 'try'; nextAt = clock + 2.1; } }
+    } else if (phase === 'hold') { if (clock - userAt < 12) nextAt = clock + 1; else { rowReset(); phase = 'try'; nextAt = clock + 1.9; } } // a row someone filled by hand stays a while
+  }
   for (var i = 0; i < bodies.length; i++) {
-    var o = bodies[i];
+    var o = bodies[i]; o.ht += dt;
     if (o.held) { draw(o); continue; }
     if (o.mode === 'idle') {
       var hx = o.hx + Math.sin(clock * 1.1 + o.ph) * 7, hy = o.hy + Math.cos(clock * .9 + o.ph) * 9, k = Math.pow(.0008, dt);
@@ -227,7 +269,7 @@ function heroSim(dt) {
     } else {
       o.t -= dt;
       if (o.mode === 'free') { var k2 = Math.pow(.1, dt); o.vx *= k2; o.vy *= k2; o.vr *= Math.pow(.18, dt); }
-      if (o.t <= 0) { o.mode = 'idle'; o.r = o.r0 + Math.atan2(Math.sin(o.r - o.r0), Math.cos(o.r - o.r0)); nextAt = clock + .8 + Math.random() * 1.1; }
+      if (o.t <= 0) { o.mode = 'idle'; o.r = o.r0 + Math.atan2(Math.sin(o.r - o.r0), Math.cos(o.r - o.r0)); nextAt = clock + .55; if (phase === 'wait') phase = 'shot'; }
     }
     o.x += o.vx * dt; o.y += o.vy * dt; o.r += o.vr * dt;
     if (o.mode !== 'idle') collide(o);
@@ -244,7 +286,8 @@ bodies.forEach(function (o) {
   var up = function () { if (!o.held) return; o.held = false; el.classList.remove('grab'); var sp = Math.sqrt(o.vx * o.vx + o.vy * o.vy); if (sp > 2600) { o.vx *= 2600 / sp; o.vy *= 2600 / sp; } o.vr = o.vx / 160; o.mode = 'free'; o.thrown = true; o.t = 1.1; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 });
-qs('.m-hero .m-shut').addEventListener('click', function () { again(hero, 'snap'); W.setTimeout(function () { glide(scrollPos() + qs('#m-rule').getBoundingClientRect().top - T); }, 640); });
+// Tapping the shutter posts what is on screen and stays put, so the row can be filled by hand. A full row starts over.
+qs('.m-hero .m-shut').addEventListener('click', function () { if (!flat && got >= slots.length) rowReset(); shoot(true); userAt = clock; nextAt = Math.max(nextAt, clock + 2.2); if (phase === 'hold') phase = 'try'; });
 
 // ---- 3. the day, in depth ----
 var track = qs('.m-track'), pin = qs('.m-pin'), posts = api.qa('.m-post'), barEls = api.qa('.m-bars>i'), cnt = qs('.m-cnt'), sun = qs('.m-sun'), moon = qs('.m-moon');
@@ -412,7 +455,7 @@ root.addEventListener('dblclick', function (e) {
 qs('.m-shut2').addEventListener('click', function (e) { e.stopPropagation(); again(qs('.m-end'), 'snap'); var b = qs('.m-end .k-get-btn'); if (b) b.click(); });
 
 function tick() { T = topNow(); if (!flat) { if (!heroRun && seen(hero)) heroGo(); if (!pitRun && !pitRest && seen(fun)) pitGo(); } fly(); keep(); }
-function setup() { sizes(); T = topNow(); flyLayout(); keepLayout(); heroLayout(); pitLayout(); if (!flat) triesEl.textContent = tries; tick(); }
+function setup() { sizes(); T = topNow(); flyLayout(); keepLayout(); heroLayout(); pitLayout(); tick(); }
 api.on(function () { tick(); });
 setup();
 var rz = 0; W.addEventListener('resize', function () { W.clearTimeout(rz); rz = W.setTimeout(setup, 200); });

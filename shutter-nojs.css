@@ -4,3 +4,4 @@
 .m-root .m-qa .m-ans{grid-template-rows:1fr}
 .m-root .m-qa .k-q i{display:none}
 .m-root .m-cell{background-image:url(media/shutter/cells.jpg)}
+.m-root .m-today{display:none}
